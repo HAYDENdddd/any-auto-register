@@ -59,10 +59,19 @@ def _single_attempt(
 
             page = context.new_page()
             page.goto(target_url, wait_until="domcontentloaded", timeout=timeout_ms)
-            page.wait_for_function(
-                "() => typeof window.SentinelSDK !== 'undefined' && typeof window.SentinelSDK.token === 'function'",
-                timeout=timeout_ms,
-            )
+
+            # 轮询等待 SentinelSDK 加载（用 evaluate 代替 wait_for_function，避免 CSP 限制）
+            deadline = time.time() + timeout_ms / 1000
+            sdk_ready = False
+            while time.time() < deadline:
+                sdk_ready = page.evaluate(
+                    "typeof window.SentinelSDK !== 'undefined' && typeof window.SentinelSDK.token === 'function'"
+                )
+                if sdk_ready:
+                    break
+                time.sleep(0.5)
+            if not sdk_ready:
+                return None
 
             result = page.evaluate(
                 """

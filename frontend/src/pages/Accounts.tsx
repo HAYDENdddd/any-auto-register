@@ -2,7 +2,7 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
 import { getConfig, getConfigOptions, getPlatforms } from '@/lib/app-data'
 import type { ConfigOptionsResponse } from '@/lib/config-options'
-import { getCaptchaStrategyLabel, listProviderFieldKeys } from '@/lib/config-options'
+import { getCaptchaStrategyLabel, getProviderSelectOptions, listProviderFieldKeys } from '@/lib/config-options'
 import { apiDownload, apiFetch, triggerBrowserDownload } from '@/lib/utils'
 import { buildExecutorOptions, buildRegistrationOptions, hasReusableOAuthBrowser, pickOAuthExecutor } from '@/lib/registration'
 import { TaskLogPanel } from '@/components/tasks/TaskLogPanel'
@@ -130,6 +130,8 @@ function RegisterModal({
   const [configLoading, setConfigLoading] = useState(true)
   const [regCount, setRegCount] = useState(1)
   const [concurrency, setConcurrency] = useState(1)
+  const [mailProvider, setMailProvider] = useState('')
+  const [hotmailCredentials, setHotmailCredentials] = useState('')
   const [selection, setSelection] = useState({
     identityProvider: '',
     oauthProvider: '',
@@ -158,6 +160,7 @@ function RegisterModal({
       .then(([cfg, options]) => {
         if (!active) return
         setConfig(cfg || {})
+        setMailProvider((cfg || {}).mail_provider || 'moemail')
         if (options) {
           setConfigOptions(options)
         }
@@ -226,13 +229,17 @@ function RegisterModal({
     setStarting(true)
     try {
       const cfg = config || {}
+      const isHotmailGraph = mailProvider === 'hotmail_graph'
       const extra: Record<string, any> = {
         identity_provider: selection.identityProvider,
         oauth_provider: selection.oauthProvider,
         oauth_email_hint: cfg.oauth_email_hint,
         chrome_user_data_dir: cfg.chrome_user_data_dir,
         chrome_cdp_url: cfg.chrome_cdp_url,
-        mail_provider: cfg.mail_provider || 'moemail',
+        mail_provider: mailProvider || cfg.mail_provider || 'moemail',
+      }
+      if (isHotmailGraph && hotmailCredentials) {
+        extra.hotmail_credentials = hotmailCredentials
       }
       listProviderFieldKeys([
         ...(configOptions.mailbox_providers || []),
@@ -245,10 +252,15 @@ function RegisterModal({
       if (extra.solver_url === undefined || extra.solver_url === '') {
         extra.solver_url = 'http://localhost:8889'
       }
+      const hotmailCount = isHotmailGraph
+        ? hotmailCredentials.split('\n').filter((l: string) => l.trim() && l.trim().split('----').length === 4).length
+        : 0
       const res = await apiFetch('/tasks/register', {
         method: 'POST',
         body: JSON.stringify({
-          platform, count: regCount, concurrency,
+          platform,
+          count: isHotmailGraph ? hotmailCount : regCount,
+          concurrency,
           executor_type: selection.executorType,
           captcha_solver: 'auto',
           proxy: null,
@@ -311,6 +323,35 @@ function RegisterModal({
                   </div>
                 </div>
 
+                {selection.identityProvider === 'mailbox' && (
+                  <div>
+                    <label className="block text-xs text-[var(--text-muted)] mb-1">邮箱服务</label>
+                    <select
+                      value={mailProvider}
+                      onChange={e => setMailProvider(e.target.value)}
+                      className="control-surface appearance-none"
+                    >
+                      {getProviderSelectOptions(configOptions.mailbox_providers || []).map(([v, l]: any) => (
+                        <option key={v} value={v}>{l}</option>
+                      ))}
+                    </select>
+                    {mailProvider === 'hotmail_graph' && (
+                      <div className="mt-3">
+                        <label className="block text-xs text-[var(--text-muted)] mb-1">
+                          Hotmail 凭据（每行一个，共 {hotmailCredentials.split('\n').filter((l: string) => l.trim() && l.trim().split('----').length === 4).length} 个有效）
+                        </label>
+                        <textarea
+                          value={hotmailCredentials}
+                          onChange={e => setHotmailCredentials(e.target.value)}
+                          placeholder="email----password----client_id----refresh_token"
+                          rows={5}
+                          className="control-surface font-mono text-xs"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div>
                   <div className="text-xs uppercase tracking-[0.16em] text-[var(--text-muted)]">Step 2</div>
                   <div className="mt-1 text-sm font-semibold text-[var(--text-primary)]">选择执行方式</div>
@@ -343,16 +384,18 @@ function RegisterModal({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs text-[var(--text-muted)] block mb-1">注册数量</label>
-                    <input type="number" min={1} max={99} value={regCount}
-                      onChange={e => setRegCount(Number(e.target.value))}
-                      className="control-surface control-surface-compact text-center" />
-                  </div>
+                <div className={`grid gap-3 ${mailProvider === 'hotmail_graph' ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                  {mailProvider !== 'hotmail_graph' && (
+                    <div>
+                      <label className="text-xs text-[var(--text-muted)] block mb-1">注册数量</label>
+                      <input type="number" min={1} max={99} value={regCount}
+                        onChange={e => setRegCount(Number(e.target.value))}
+                        className="control-surface control-surface-compact text-center" />
+                    </div>
+                  )}
                   <div>
                     <label className="text-xs text-[var(--text-muted)] block mb-1">并发数</label>
-                    <input type="number" min={1} max={5} value={concurrency}
+                    <input type="number" min={1} max={20} value={concurrency}
                       onChange={e => setConcurrency(Number(e.target.value))}
                       className="control-surface control-surface-compact text-center" />
                   </div>

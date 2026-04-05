@@ -133,6 +133,15 @@ def _create_laoudo(extra: dict, proxy: str | None) -> 'BaseMailbox':
     )
 
 
+def _create_hotmail_graph(extra: dict, proxy: str | None) -> 'BaseMailbox':
+    from core.hotmail_graph_mailbox import HotmailGraphMailbox
+    return HotmailGraphMailbox(
+        email=extra.get("hotmail_email", ""),
+        client_id=extra.get("hotmail_client_id", ""),
+        refresh_token=extra.get("hotmail_refresh_token", ""),
+    )
+
+
 MAILBOX_FACTORY_REGISTRY = {
     "tempmail_lol_api": _create_tempmail,
     "duckmail_api": _create_duckmail,
@@ -140,6 +149,7 @@ MAILBOX_FACTORY_REGISTRY = {
     "moemail_api": _create_moemail,
     "cfworker_admin_api": _create_cfworker,
     "laoudo_api": _create_laoudo,
+    "hotmail_graph_api": _create_hotmail_graph,
     # backward-compat fallback
     "tempmail_lol": _create_tempmail,
     "duckmail": _create_duckmail,
@@ -147,6 +157,7 @@ MAILBOX_FACTORY_REGISTRY = {
     "moemail": _create_moemail,
     "cfworker": _create_cfworker,
     "laoudo": _create_laoudo,
+    "hotmail_graph": _create_hotmail_graph,
 }
 
 

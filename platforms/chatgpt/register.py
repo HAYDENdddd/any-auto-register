@@ -838,7 +838,11 @@ class RegistrationEngine:
         OAUTH_ISSUER = "https://auth.openai.com"
         api_key = str(self.extra.get("hero_sms_api_key", "") or "").strip()
         if not api_key:
-            self._log("[HeroSMS] hero_sms_api_key 未配置", "error")
+            mail_provider = str(self.extra.get("mail_provider", "") or "").strip()
+            if mail_provider == "hotmail_graph":
+                self._log("[add-phone] Hotmail 模式不做手机验证，跳过", "warning")
+            else:
+                self._log("[HeroSMS] hero_sms_api_key 未配置", "error")
             return None
 
         client = HeroSMSClient(api_key=api_key)

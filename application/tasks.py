@@ -605,15 +605,49 @@ def execute_task(task_id: str) -> None:
     handler(payload, logger)
 
 
+def _parse_hotmail_credentials(raw: str) -> list[dict]:
+    """解析批量 Hotmail 凭据，格式: email----password----client_id----refresh_token"""
+    creds = []
+    for line in raw.strip().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parts = line.split("----")
+        if len(parts) != 4:
+            continue
+        creds.append({
+            "hotmail_email": parts[0].strip(),
+            "hotmail_password": parts[1].strip(),
+            "hotmail_client_id": parts[2].strip(),
+            "hotmail_refresh_token": parts[3].strip(),
+        })
+    return creds
+
+
 def _execute_register_task(payload: dict[str, Any], logger: TaskLogger) -> None:
     from core.proxy_pool import proxy_pool
 
-    count = max(int(payload.get("count", 1) or 1), 1)
-    concurrency = min(max(int(payload.get("concurrency", 1) or 1), 1), count, 20)
     platform_name = str(payload.get("platform", ""))
+    proxy = payload.get("proxy") or None
+    extra = payload.get("extra") or {}
+
+    # Hotmail Graph 批量模式：凭据列表决定任务数
+    hotmail_creds: list[dict] = []
+    if extra.get("mail_provider") == "hotmail_graph" and extra.get("hotmail_credentials"):
+        hotmail_creds = _parse_hotmail_credentials(extra["hotmail_credentials"])
+        if not hotmail_creds:
+            logger.log("未解析到有效的 Hotmail 凭据", level="error")
+            logger.finish(TASK_STATUS_FAILED, error="凭据格式错误")
+            return
+
     email = payload.get("email") or None
     password = payload.get("password") or None
-    proxy = payload.get("proxy") or None
+
+    if hotmail_creds:
+        count = len(hotmail_creds)
+    else:
+        count = max(int(payload.get("count", 1) or 1), 1)
+    concurrency = min(max(int(payload.get("concurrency", 1) or 1), 1), count, 20)
 
     logger.set_progress(0, count)
 
@@ -644,12 +678,23 @@ def _execute_register_task(payload: dict[str, Any], logger: TaskLogger) -> None:
             return "__cancel_requested__"
         base_proxy = proxy or proxy_pool.get_next()
         resolved_proxy = _rotate_session_id(base_proxy, index) if base_proxy else None
-        platform = _build_platform_instance(platform_name, payload, logger, resolved_proxy=resolved_proxy)
+
+        # Hotmail Graph 模式：注入当前行的凭据到 payload extra
+        run_payload = payload
+        run_email = email
+        run_password = password
+        if hotmail_creds and index < len(hotmail_creds):
+            cred = hotmail_creds[index]
+            run_email = cred["hotmail_email"]
+            run_password = cred["hotmail_password"]
+            run_payload = {**payload, "extra": {**(payload.get("extra") or {}), **cred}}
+
+        platform = _build_platform_instance(platform_name, run_payload, logger, resolved_proxy=resolved_proxy)
         try:
             logger.log(f"开始注册第 {index + 1}/{count} 个账号")
             if resolved_proxy:
                 logger.log(f"使用代理: {resolved_proxy}")
-            account = platform.register(email=email, password=password)
+            account = platform.register(email=run_email, password=run_password)
             save_account(account)
             if resolved_proxy:
                 proxy_pool.report_success(resolved_proxy)

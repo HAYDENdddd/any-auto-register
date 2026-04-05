@@ -112,6 +112,17 @@ MAILBOX_DRIVER_TEMPLATES = [
             {"key": "cfworker_fingerprint", "label": "Fingerprint", "placeholder": "6703363b...", "category": "auth"},
         ],
     },
+    {
+        "provider_type": "mailbox",
+        "driver_type": "hotmail_graph_api",
+        "label": "Hotmail Graph API",
+        "description": "通过 Microsoft Graph API 读取 Hotmail/Outlook 邮箱验证码。使用可信域名邮箱大概率跳过 add-phone 验证。",
+        "default_auth_mode": "oauth_refresh_token",
+        "auth_modes": [
+            {"value": "oauth_refresh_token", "label": "OAuth Refresh Token"},
+        ],
+        "fields": [],
+    },
 ]
 
 
@@ -197,9 +208,16 @@ BUILTIN_PROVIDER_DEFINITIONS = [
     {
         "provider_type": "mailbox",
         "provider_key": "cfworker",
-        "label": "CF Worker（自建域名）",
-        "description": "使用你自己的域名和 Worker 邮件服务。",
+        "label": "CF Worker（自建域名 + SMS 验证）",
+        "description": "自建域名邮箱注册，需配合 HeroSMS 手机验证通过 add-phone。每个号码 $0.05。",
         "driver_type": "cfworker_admin_api",
+    },
+    {
+        "provider_type": "mailbox",
+        "provider_key": "hotmail_graph",
+        "label": "Hotmail Graph（批量导入，无需 SMS）",
+        "description": "导入 Hotmail/Outlook 凭据，通过 Graph API 读取验证码。大概率跳过 add-phone，无需手机验证。",
+        "driver_type": "hotmail_graph_api",
     },
     {
         "provider_type": "captcha",

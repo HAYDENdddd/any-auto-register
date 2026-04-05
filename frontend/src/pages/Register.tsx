@@ -205,13 +205,21 @@ export default function Register() {
         extra[fieldKey] = form[fieldKey]
       }
     })
+    // Hotmail Graph: 凭据和 count 从 textarea 解析
+    const isHotmailGraph = form.mail_provider === 'hotmail_graph'
+    if (isHotmailGraph && form.hotmail_credentials) {
+      extra.hotmail_credentials = form.hotmail_credentials
+    }
+    const hotmailCount = isHotmailGraph
+      ? (form.hotmail_credentials || '').split('\n').filter((l: string) => l.trim() && l.trim().split('----').length === 4).length
+      : 0
     const res = await apiFetch('/tasks/register', {
       method: 'POST',
       body: JSON.stringify({
         platform: form.platform,
         email: form.email || null,
         password: form.password || null,
-        count: form.count,
+        count: isHotmailGraph ? hotmailCount : form.count,
         proxy: form.proxy || null,
         executor_type: form.executor_type,
         captcha_solver: 'auto',
@@ -408,7 +416,22 @@ export default function Register() {
                 {currentMailboxProvider?.description ? (
                   <p className="text-xs leading-5 text-[var(--text-muted)]">{currentMailboxProvider.description}</p>
                 ) : null}
-                {(currentMailboxProvider?.fields || []).map(renderProviderField)}
+                {form.mail_provider === 'hotmail_graph' ? (
+                  <div>
+                    <label className="block text-xs text-[var(--text-muted)] mb-1">
+                      Hotmail 凭据（每行一个，共 {(form.hotmail_credentials || '').split('\n').filter((l: string) => l.trim() && l.trim().split('----').length === 4).length} 个有效）
+                    </label>
+                    <textarea
+                      value={form.hotmail_credentials || ''}
+                      onChange={e => set('hotmail_credentials', e.target.value)}
+                      placeholder="email----password----client_id----refresh_token"
+                      rows={6}
+                      className="control-surface font-mono text-xs"
+                    />
+                  </div>
+                ) : (
+                  (currentMailboxProvider?.fields || []).map(renderProviderField)
+                )}
               </CardContent>
             </Card>
           )}
