@@ -190,7 +190,9 @@ def generate_oauth_url(
     *,
     redirect_uri: str = OAUTH_REDIRECT_URI,
     scope: str = OAUTH_SCOPE,
-    client_id: str = OAUTH_CLIENT_ID
+    client_id: str = OAUTH_CLIENT_ID,
+    login_hint: str = "",
+    screen_hint: str = "",
 ) -> OAuthStart:
     """
     生成 OAuth 授权 URL
@@ -219,6 +221,9 @@ def generate_oauth_url(
         "id_token_add_organizations": "true",
         "codex_cli_simplified_flow": "true",
     }
+    if login_hint:
+        params["login_hint"] = login_hint
+        params["screen_hint"] = screen_hint or "login_or_signup"
     auth_url = f"{OAUTH_AUTH_URL}?{urllib.parse.urlencode(params)}"
     return OAuthStart(
         auth_url=auth_url,
@@ -330,12 +335,14 @@ class OAuthManager:
         self.scope = scope
         self.proxy_url = proxy_url
 
-    def start_oauth(self) -> OAuthStart:
+    def start_oauth(self, *, login_hint: str = "", screen_hint: str = "") -> OAuthStart:
         """开始 OAuth 流程"""
         return generate_oauth_url(
             redirect_uri=self.redirect_uri,
             scope=self.scope,
-            client_id=self.client_id
+            client_id=self.client_id,
+            login_hint=login_hint,
+            screen_hint=screen_hint,
         )
 
     def handle_callback(

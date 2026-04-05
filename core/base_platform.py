@@ -196,7 +196,10 @@ class BasePlatform(ABC):
         """根据 config 创建验证码解决器"""
         from .base_captcha import create_captcha_solver
 
-        return create_captcha_solver(self._resolve_captcha_solver(), self.config.extra)
+        extra = dict(self.config.extra or {})
+        if self.config.proxy and not extra.get("task_proxy"):
+            extra["task_proxy"] = self.config.proxy
+        return create_captcha_solver(self._resolve_captcha_solver(), extra)
 
     def _has_configured_captcha(self, solver_name: str) -> bool:
         from .base_captcha import has_captcha_configured

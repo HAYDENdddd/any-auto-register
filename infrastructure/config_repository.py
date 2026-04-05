@@ -17,6 +17,8 @@ class ConfigRepository:
         "mail_provider",
         "cfworker_api_url", "cfworker_admin_token", "cfworker_domain", "cfworker_fingerprint",
         "cpa_api_url", "cpa_api_key",
+        "sub2api_url", "sub2api_email", "sub2api_password",
+        "hero_sms_api_key", "hero_sms_service", "hero_sms_country",
         "team_manager_url", "team_manager_key",
     }
 

@@ -115,6 +115,9 @@ class ProviderSettingsRepository:
         if not definition:
             raise ValueError(f"未知 provider: {provider_type}/{provider_key}")
 
+        legacy_all = config_store.get_all()
+        legacy_config, legacy_auth = self._extract_legacy_payload(definition, legacy_all)
+
         with Session(engine) as session:
             if setting_id:
                 item = session.get(ProviderSettingModel, setting_id)
@@ -133,6 +136,14 @@ class ProviderSettingsRepository:
                     )
                     item.created_at = _utcnow()
 
+            merged_config = dict(legacy_config)
+            merged_auth = dict(legacy_auth)
+            if item.id:
+                merged_config.update(item.get_config())
+                merged_auth.update(item.get_auth())
+            merged_config.update(config or {})
+            merged_auth.update(auth or {})
+
             if is_default:
                 for other in session.exec(
                     select(ProviderSettingModel).where(ProviderSettingModel.provider_type == provider_type)
@@ -146,8 +157,8 @@ class ProviderSettingsRepository:
             item.auth_mode = auth_mode or definition.default_auth_mode or ""
             item.enabled = bool(enabled)
             item.is_default = bool(is_default)
-            item.set_config(config or {})
-            item.set_auth(auth or {})
+            item.set_config(merged_config)
+            item.set_auth(merged_auth)
             item.set_metadata(metadata or {})
             item.updated_at = _utcnow()
             session.add(item)

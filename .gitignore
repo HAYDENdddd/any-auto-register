@@ -51,3 +51,9 @@ data/
 .vscode/
 *.swp
 .ace-tool/
+
+# 测试/调试脚本（含敏感数据）
+test_proxy.py
+smstome_tool.py
+tools/debug_*.py
+tools/test_sms_services.py

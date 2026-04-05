@@ -267,7 +267,7 @@ function RegisterModal({
   return (
     <div className="dialog-backdrop" onClick={!taskId ? onClose : undefined}>
       <div className="dialog-panel dialog-panel-md flex flex-col"
-           onClick={e => e.stopPropagation()} style={{maxHeight: '88vh'}}>
+           onClick={e => e.stopPropagation()} style={{maxHeight: '88vh', marginTop: '24px', marginBottom: 'auto'}}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)]">
           <h2 className="text-base font-semibold text-[var(--text-primary)]">注册 {platformMeta?.display_name || platform}</h2>
           <button onClick={onClose} className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"><X className="h-4 w-4" /></button>

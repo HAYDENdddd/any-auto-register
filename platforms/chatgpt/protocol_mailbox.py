@@ -41,6 +41,7 @@ class ChatGPTProtocolMailboxWorker:
         mailbox_account,
         provider: str,
         proxy_url: str | None = None,
+        extra: dict | None = None,
         log_fn: Callable[[str], None] = print,
     ):
         if not mailbox or not mailbox_account:
@@ -54,6 +55,7 @@ class ChatGPTProtocolMailboxWorker:
             email_service=email_service,
             proxy_url=proxy_url,
             callback_logger=log_fn,
+            extra=extra,
         )
 
     def run(self, *, email: str, password: str):

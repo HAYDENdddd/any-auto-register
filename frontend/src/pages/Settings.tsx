@@ -208,6 +208,22 @@ const TABS: { id: string; label: string; icon: any; sections?: any[] }[] = [
         { key: 'cpa_api_key', label: 'API Key', secret: true },
       ],
     }, {
+      section: 'Sub2API',
+      desc: '注册完成后自动推送账号到 Sub2API 平台',
+      items: [
+        { key: 'sub2api_url', label: 'API URL', placeholder: 'https://your-sub2api.example.com' },
+        { key: 'sub2api_email', label: '管理员邮箱', placeholder: 'admin@example.com' },
+        { key: 'sub2api_password', label: '管理员密码', secret: true },
+      ],
+    }, {
+      section: 'HeroSMS 手机验证',
+      desc: '注册时通过 HeroSMS 接收手机验证码（add-phone 流程）',
+      items: [
+        { key: 'hero_sms_api_key', label: 'API Key', secret: true },
+        { key: 'hero_sms_service', label: '服务代码', placeholder: 'dr' },
+        { key: 'hero_sms_country', label: '国家代码', placeholder: '52' },
+      ],
+    }, {
       section: 'Team Manager',
       desc: '上传到自建 Team Manager 系统',
       items: [
@@ -302,15 +318,18 @@ function ProviderDetailModal({
 }: any) {
   return (
     <div className="dialog-backdrop" onClick={onClose}>
-      <div className="dialog-panel dialog-panel-md overflow-y-auto" style={{ maxHeight: '90vh' }} onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)]">
+      <div
+        className="dialog-panel dialog-panel-md flex max-h-[90dvh] flex-col overflow-hidden"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--border)]">
           <div>
             <h2 className="text-base font-semibold text-[var(--text-primary)]">{title}</h2>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">{item.display_name || item.catalog_label} · {item.provider_key}</p>
           </div>
           <button onClick={onClose} className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"><X className="h-4 w-4" /></button>
         </div>
-        <div className="px-6 py-4 space-y-3">
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full border border-[var(--border)] bg-[var(--bg-hover)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)]">
               {item.auth_modes.find((mode: any) => mode.value === item.auth_mode)?.label || item.auth_mode || '未设置认证方式'}
@@ -367,7 +386,7 @@ function ProviderDetailModal({
             />
           ))}
         </div>
-        <div className="flex gap-3 px-6 py-4 border-t border-[var(--border)]">
+        <div className="shrink-0 flex gap-3 px-6 py-4 border-t border-[var(--border)] bg-[var(--bg-card)] pb-[calc(1rem+env(safe-area-inset-bottom))]">
           {readOnly ? (
             <>
               <Button onClick={onEdit} className="flex-1">切换到编辑</Button>
@@ -467,15 +486,18 @@ function CreateProviderDefinitionModal({
 
   return (
     <div className="dialog-backdrop" onClick={onClose}>
-      <div className="dialog-panel dialog-panel-md overflow-y-auto" style={{ maxHeight: '90vh' }} onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)]">
+      <div
+        className="dialog-panel dialog-panel-md flex max-h-[90dvh] flex-col overflow-hidden"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--border)]">
           <div>
             <h2 className="text-base font-semibold text-[var(--text-primary)]">{title}</h2>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">新增一个动态 provider definition，并同时创建首个可用配置。</p>
           </div>
           <button onClick={onClose} className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"><X className="h-4 w-4" /></button>
         </div>
-        <div className="px-6 py-4 space-y-3">
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 space-y-3">
           <div className="grid grid-cols-3 gap-4 items-center py-3 border-b border-white/5">
             <label className="text-sm text-[var(--text-secondary)] font-medium">Provider 名称</label>
             <div className="col-span-2">
@@ -537,7 +559,7 @@ function CreateProviderDefinitionModal({
             />
           ))}
         </div>
-        <div className="flex gap-3 px-6 py-4 border-t border-[var(--border)]">
+        <div className="shrink-0 flex gap-3 px-6 py-4 border-t border-[var(--border)] bg-[var(--bg-card)] pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <Button onClick={onCreate} disabled={creating} className="flex-1">
             <Plus className="h-4 w-4 mr-2" />
             {creating ? '创建中...' : '创建并启用'}

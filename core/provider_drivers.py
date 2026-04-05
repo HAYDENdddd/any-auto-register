@@ -25,6 +25,7 @@ MAILBOX_DRIVER_TEMPLATES = [
         ],
         "fields": [
             {"key": "moemail_api_url", "label": "API URL", "placeholder": "https://sall.cc", "category": "connection"},
+            {"key": "mailbox_proxy", "label": "邮箱代理（可选）", "placeholder": "http://user:pass@host:port", "category": "connection"},
             {"key": "moemail_username", "label": "用户名（手动注册）", "placeholder": "", "category": "auth"},
             {"key": "moemail_password", "label": "密码（手动注册）", "secret": True, "category": "auth"},
             {"key": "moemail_session_token", "label": "Session Token（可选）", "secret": True, "category": "auth"},
@@ -39,7 +40,9 @@ MAILBOX_DRIVER_TEMPLATES = [
         "auth_modes": [
             {"value": "anonymous", "label": "匿名访问"},
         ],
-        "fields": [],
+        "fields": [
+            {"key": "mailbox_proxy", "label": "邮箱代理（可选）", "placeholder": "http://user:pass@host:port", "category": "connection"},
+        ],
     },
     {
         "provider_type": "mailbox",
@@ -53,6 +56,7 @@ MAILBOX_DRIVER_TEMPLATES = [
         "fields": [
             {"key": "duckmail_api_url", "label": "Web URL", "placeholder": "https://www.duckmail.sbs", "category": "connection"},
             {"key": "duckmail_provider_url", "label": "Provider URL", "placeholder": "https://api.duckmail.sbs", "category": "connection"},
+            {"key": "mailbox_proxy", "label": "邮箱代理（可选）", "placeholder": "http://user:pass@host:port", "category": "connection"},
             {"key": "duckmail_bearer", "label": "Bearer Token", "placeholder": "kevin273945", "secret": True, "category": "auth"},
         ],
     },
@@ -66,6 +70,7 @@ MAILBOX_DRIVER_TEMPLATES = [
             {"value": "jwt_token", "label": "JWT Token"},
         ],
         "fields": [
+            {"key": "mailbox_proxy", "label": "邮箱代理（可选）", "placeholder": "http://user:pass@host:port", "category": "connection"},
             {"key": "laoudo_email", "label": "邮箱地址", "placeholder": "xxx@laoudo.com", "category": "identity"},
             {"key": "laoudo_account_id", "label": "Account ID", "placeholder": "563", "category": "identity"},
             {"key": "laoudo_auth", "label": "JWT Token", "placeholder": "eyJ...", "secret": True, "category": "auth"},
@@ -84,6 +89,7 @@ MAILBOX_DRIVER_TEMPLATES = [
         ],
         "fields": [
             {"key": "freemail_api_url", "label": "API URL", "placeholder": "https://mail.example.com", "category": "connection"},
+            {"key": "mailbox_proxy", "label": "邮箱代理（可选）", "placeholder": "http://user:pass@host:port", "category": "connection"},
             {"key": "freemail_admin_token", "label": "管理员令牌", "secret": True, "category": "auth"},
             {"key": "freemail_username", "label": "用户名（可选）", "placeholder": "", "category": "auth"},
             {"key": "freemail_password", "label": "密码（可选）", "secret": True, "category": "auth"},
@@ -100,6 +106,7 @@ MAILBOX_DRIVER_TEMPLATES = [
         ],
         "fields": [
             {"key": "cfworker_api_url", "label": "API URL", "placeholder": "https://apimail.example.com", "category": "connection"},
+            {"key": "mailbox_proxy", "label": "邮箱代理（可选）", "placeholder": "http://user:pass@host:port", "category": "connection"},
             {"key": "cfworker_admin_token", "label": "管理员 Token", "secret": True, "category": "auth"},
             {"key": "cfworker_domain", "label": "邮箱域名", "placeholder": "example.com", "category": "connection"},
             {"key": "cfworker_fingerprint", "label": "Fingerprint", "placeholder": "6703363b...", "category": "auth"},

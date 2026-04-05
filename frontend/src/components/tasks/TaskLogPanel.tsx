@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { CheckCircle, XCircle, Upload } from 'lucide-react'
 
 import { API_BASE, apiFetch } from '@/lib/utils'
 import { getTaskStatusText, isTerminalTaskStatus } from '@/lib/tasks'
@@ -12,7 +13,9 @@ export function TaskLogPanel({
 }) {
   const [lines, setLines] = useState<string[]>([])
   const [doneStatus, setDoneStatus] = useState<string | null>(null)
+  const [stats, setStats] = useState<{ success: number; errors: number; push: number }>({ success: 0, errors: 0, push: 0 })
   const bottomRef = useRef<HTMLDivElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
   const seenEventIdsRef = useRef<Set<number>>(new Set())
   const cursorRef = useRef(0)
   const doneRef = useRef(false)
@@ -82,6 +85,7 @@ export function TaskLogPanel({
           pushEvent(item)
         }
         const task = await apiFetch(`/tasks/${taskId}`)
+        setStats({ success: task.success ?? 0, errors: task.error_count ?? 0, push: task.push_count ?? 0 })
         if (isTerminalTaskStatus(task.status) && !doneRef.current) {
           pushEvent({ done: true, status: task.status })
         }
@@ -99,7 +103,9 @@ export function TaskLogPanel({
   }, [taskId])
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    if (containerRef.current) {
+      containerRef.current.scrollTop = containerRef.current.scrollHeight
+    }
   }, [lines])
 
   return (
@@ -109,11 +115,30 @@ export function TaskLogPanel({
           <div className="text-[11px] uppercase tracking-[0.18em] text-[var(--text-muted)]">日志</div>
           <div className="mt-1 text-sm font-medium text-[var(--text-primary)]">任务执行日志</div>
         </div>
-        <div className="rounded-full border border-[var(--border-soft)] bg-[var(--chip-bg)] px-3 py-1 text-xs text-[var(--text-secondary)]">
-          {doneStatus ? getTaskStatusText(doneStatus) : '进行中'}
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 text-xs text-emerald-400" title="注册成功">
+            <CheckCircle className="h-3.5 w-3.5" />
+            <span>{stats.success}</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-xs text-red-400" title="注册失败">
+            <XCircle className="h-3.5 w-3.5" />
+            <span>{stats.errors}</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-xs text-blue-400" title="已推送 Sub2API">
+            <Upload className="h-3.5 w-3.5" />
+            <span>{stats.push}</span>
+          </div>
+          {(stats.success + stats.errors) > 0 && (
+            <div className="rounded-full border border-[var(--border-soft)] bg-[var(--chip-bg)] px-2.5 py-1 text-xs text-[var(--text-secondary)]" title="成功率">
+              {Math.round(stats.success * 100 / (stats.success + stats.errors))}%
+            </div>
+          )}
+          <div className="rounded-full border border-[var(--border-soft)] bg-[var(--chip-bg)] px-3 py-1 text-xs text-[var(--text-secondary)]">
+            {doneStatus ? getTaskStatusText(doneStatus) : '进行中'}
+          </div>
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto rounded-[22px] border border-[var(--border)] bg-[linear-gradient(180deg,rgba(3,8,8,0.45),rgba(3,8,8,0.24))] p-4 font-mono text-xs space-y-1 min-h-[220px] max-h-[420px] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+      <div ref={containerRef} className="overflow-y-auto rounded-[22px] border border-[var(--border)] bg-[linear-gradient(180deg,rgba(3,8,8,0.45),rgba(3,8,8,0.24))] p-4 font-mono text-xs space-y-1 h-[420px] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]" style={{ overflowAnchor: 'none' }}>
         {lines.length === 0 && <div className="text-[var(--text-muted)]">等待日志...</div>}
         {lines.map((line, index) => (
           <div

@@ -1,4 +1,9 @@
 import os
+
+# 注册前需关闭 Shadowrocket，否则代理无法生效
+for _k in ('http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'all_proxy', 'NO_PROXY', 'no_proxy'):
+    os.environ.pop(_k, None)
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI

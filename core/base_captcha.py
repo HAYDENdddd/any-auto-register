@@ -15,9 +15,10 @@ class BaseCaptcha(ABC):
 
 
 class YesCaptcha(BaseCaptcha):
-    def __init__(self, client_key: str):
+    def __init__(self, client_key: str, proxy: str | None = None):
         self.client_key = client_key
         self.api = "https://api.yescaptcha.com"
+        self.proxies = {"http": proxy, "https": proxy} if proxy else None
 
     def solve_turnstile(self, page_url: str, site_key: str) -> str:
         import requests, time, urllib3
@@ -26,7 +27,7 @@ class YesCaptcha(BaseCaptcha):
             "clientKey": self.client_key,
             "task": {"type": "TurnstileTaskProxyless",
                      "websiteURL": page_url, "websiteKey": site_key}
-        }, timeout=30, verify=False)
+        }, timeout=30, verify=False, proxies=self.proxies)
         task_id = r.json().get("taskId")
         if not task_id:
             raise RuntimeError(f"YesCaptcha 创建任务失败: {r.text}")
@@ -34,7 +35,7 @@ class YesCaptcha(BaseCaptcha):
             time.sleep(3)
             d = requests.post(f"{self.api}/getTaskResult", json={
                 "clientKey": self.client_key, "taskId": task_id
-            }, timeout=30, verify=False).json()
+            }, timeout=30, verify=False, proxies=self.proxies).json()
             if d.get("status") == "ready":
                 return d["solution"]["token"]
             if d.get("errorId", 0) != 0:
@@ -46,9 +47,10 @@ class YesCaptcha(BaseCaptcha):
 
 
 class TwoCaptcha(BaseCaptcha):
-    def __init__(self, api_key: str):
+    def __init__(self, api_key: str, proxy: str | None = None):
         self.api_key = api_key
         self.api = "https://2captcha.com"
+        self.proxies = {"http": proxy, "https": proxy} if proxy else None
 
     def solve_turnstile(self, page_url: str, site_key: str) -> str:
         import time
@@ -64,6 +66,7 @@ class TwoCaptcha(BaseCaptcha):
                 "json": 1,
             },
             timeout=30,
+            proxies=self.proxies,
         )
         create.raise_for_status()
         payload = create.json()
@@ -84,6 +87,7 @@ class TwoCaptcha(BaseCaptcha):
                     "json": 1,
                 },
                 timeout=30,
+                proxies=self.proxies,
             )
             result.raise_for_status()
             data = result.json()
@@ -206,6 +210,7 @@ def has_captcha_configured(provider_key: str, extra: dict | None = None) -> bool
 def create_captcha_solver(provider_key: str, extra: dict | None = None) -> BaseCaptcha:
     from infrastructure.provider_definitions_repository import ProviderDefinitionsRepository
     from infrastructure.provider_settings_repository import ProviderSettingsRepository
+    from core.proxy_utils import normalize_proxy_url
 
     key = str(provider_key or "").strip().lower()
     if key == "manual":
@@ -214,6 +219,7 @@ def create_captcha_solver(provider_key: str, extra: dict | None = None) -> BaseC
     definition = ProviderDefinitionsRepository().get_by_key("captcha", key)
     merged = ProviderSettingsRepository().resolve_runtime_settings("captcha", key, extra or {})
     driver_type = (definition.driver_type if definition else key).lower()
+    resolved_proxy = normalize_proxy_url(merged.get("captcha_proxy") or merged.get("task_proxy"))
 
     if driver_type == "local_solver":
         return LocalSolverCaptcha(merged.get("solver_url", "") or "http://localhost:8889")
@@ -221,10 +227,10 @@ def create_captcha_solver(provider_key: str, extra: dict | None = None) -> BaseC
         client_key = str(merged.get("yescaptcha_key", "") or "")
         if not client_key:
             raise RuntimeError("YesCaptcha Key 未配置，无法继续协议注册")
-        return YesCaptcha(client_key)
+        return YesCaptcha(client_key, proxy=resolved_proxy)
     if driver_type == "twocaptcha_api":
         api_key = str(merged.get("twocaptcha_key", "") or "")
         if not api_key:
             raise RuntimeError("2Captcha Key 未配置，无法继续协议注册")
-        return TwoCaptcha(api_key)
+        return TwoCaptcha(api_key, proxy=resolved_proxy)
     raise ValueError(f"未知验证码解决器: {provider_key}")

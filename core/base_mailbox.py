@@ -5,6 +5,8 @@ import html
 import re
 from urllib.parse import urlencode, urlparse
 
+from core.proxy_utils import normalize_proxy_url, resolve_proxy_url
+
 
 @dataclass
 class MailboxAccount:
@@ -127,6 +129,7 @@ def _create_laoudo(extra: dict, proxy: str | None) -> 'BaseMailbox':
         auth_token=extra.get("laoudo_auth", ""),
         email=extra.get("laoudo_email", ""),
         account_id=extra.get("laoudo_account_id", ""),
+        proxy=proxy,
     )
 
 
@@ -157,17 +160,19 @@ def create_mailbox(provider: str, extra: dict = None, proxy: str = None) -> 'Bas
     resolved_extra = ProviderSettingsRepository().resolve_runtime_settings("mailbox", provider_key, extra or {})
     lookup_key = definition.driver_type if definition else provider_key
     factory = MAILBOX_FACTORY_REGISTRY.get(lookup_key, _create_laoudo)
-    return factory(resolved_extra, proxy)
+    resolved_proxy = resolve_proxy_url(resolved_extra.get("mailbox_proxy"), proxy)
+    return factory(resolved_extra, resolved_proxy)
 
 
 class LaoudoMailbox(BaseMailbox):
     """laoudo.com 邮箱服务"""
-    def __init__(self, auth_token: str, email: str, account_id: str):
+    def __init__(self, auth_token: str, email: str, account_id: str, proxy: str | None = None):
         self.auth = auth_token
         self._email = email
         self._account_id = account_id
         self.api = "https://laoudo.com/api/email"
         self._ua = "Mozilla/5.0"
+        self.proxy = normalize_proxy_url(proxy)
 
     def get_email(self) -> MailboxAccount:
         return MailboxAccount(
@@ -210,6 +215,7 @@ class LaoudoMailbox(BaseMailbox):
                 params={"accountId": account.account_id, "allReceive": 0,
                         "emailId": 0, "timeSort": 1, "size": 50, "type": 0},
                 headers={"authorization": self.auth, "user-agent": self._ua},
+                proxy=self.proxy,
                 timeout=15, impersonate="chrome131"
             )
             if r.status_code == 200:
@@ -232,7 +238,7 @@ class LaoudoMailbox(BaseMailbox):
                     f"{self.api}/list",
                     params={"accountId": account.account_id, "allReceive": 0,
                             "emailId": 0, "timeSort": 1, "size": 50, "type": 0},
-                    headers=h, timeout=15, impersonate="chrome131"
+                    headers=h, proxy=self.proxy, timeout=15, impersonate="chrome131"
                 )
                 if r.status_code == 200:
                     mails = r.json().get("data", {}).get("list", []) or []
@@ -266,7 +272,7 @@ class LaoudoMailbox(BaseMailbox):
                     f"{self.api}/list",
                     params={"accountId": account.account_id, "allReceive": 0,
                             "emailId": 0, "timeSort": 1, "size": 50, "type": 0},
-                    headers=headers, timeout=15, impersonate="chrome131"
+                    headers=headers, proxy=self.proxy, timeout=15, impersonate="chrome131"
                 )
                 if r.status_code == 200:
                     mails = r.json().get("data", {}).get("list", []) or []

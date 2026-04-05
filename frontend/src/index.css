@@ -171,16 +171,14 @@ body::after {
   inset: 0;
   z-index: 50;
   padding: 16px;
-  overflow: hidden;
+  overflow-y: auto;
+  display: flex;
   background: rgba(3, 8, 8, 0.72);
   backdrop-filter: blur(18px);
 }
 
 .dialog-panel {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  margin: auto;
   width: 100%;
   max-height: calc(100dvh - 32px);
   border: 1px solid var(--border);

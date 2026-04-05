@@ -104,6 +104,7 @@ class ChatGPTPlatform(BasePlatform):
                 mailbox_account=ctx.identity.mailbox_account,
                 provider=(self.config.extra or {}).get("mail_provider", "tempmail_lol"),
                 proxy_url=ctx.proxy,
+                extra=ctx.extra,
                 log_fn=ctx.log,
             )
 

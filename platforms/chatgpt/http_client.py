@@ -25,6 +25,7 @@ class OpenAIHTTPClient(HTTPClient):
             config: 请求配置
         """
         super().__init__(proxy_url, config)
+        self.last_ip_check_error: Optional[str] = None
 
         # OpenAI 特定的默认配置
         if config is None:
@@ -52,6 +53,7 @@ class OpenAIHTTPClient(HTTPClient):
             Tuple[是否支持, 位置信息]
         """
         try:
+            self.last_ip_check_error = None
             response = self.get("https://cloudflare.com/cdn-cgi/trace", timeout=10)
             trace_text = response.text
 
@@ -59,6 +61,11 @@ class OpenAIHTTPClient(HTTPClient):
             import re
             loc_match = re.search(r"loc=([A-Z]+)", trace_text)
             loc = loc_match.group(1) if loc_match else None
+            if not loc:
+                snippet = (trace_text or "").strip().replace("\n", " ")[:160]
+                self.last_ip_check_error = f"未能解析地区代码: {snippet or 'empty response'}"
+                logger.error(f"检查 IP 地理位置失败: {self.last_ip_check_error}")
+                return False, None
 
             # 检查是否支持
             if loc in ["CN", "HK", "MO", "TW"]:
@@ -66,6 +73,7 @@ class OpenAIHTTPClient(HTTPClient):
             return True, loc
 
         except Exception as e:
+            self.last_ip_check_error = str(e)
             logger.error(f"检查 IP 地理位置失败: {e}")
             return False, None
 

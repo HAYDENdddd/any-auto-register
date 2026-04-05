@@ -201,7 +201,7 @@ export default function Register() {
       chrome_cdp_url: form.chrome_cdp_url || undefined,
     }
     allProviderFieldKeys.forEach(fieldKey => {
-      if (form[fieldKey] !== undefined) {
+      if (form[fieldKey] !== undefined && form[fieldKey] !== '') {
         extra[fieldKey] = form[fieldKey]
       }
     })

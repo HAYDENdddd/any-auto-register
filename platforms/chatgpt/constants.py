@@ -65,6 +65,7 @@ OPENAI_API_ENDPOINTS = {
     "validate_otp": "https://auth.openai.com/api/accounts/email-otp/validate",
     "create_account": "https://auth.openai.com/api/accounts/create_account",
     "select_workspace": "https://auth.openai.com/api/accounts/workspace/select",
+    "password_verify": "https://auth.openai.com/api/accounts/password/verify",
 }
 
 # OpenAI 页面类型（用于判断账号状态）
@@ -148,8 +149,8 @@ OPENAI_VERIFICATION_KEYWORDS = [
 ]
 
 # 密码生成
-PASSWORD_CHARSET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-DEFAULT_PASSWORD_LENGTH = 12
+PASSWORD_CHARSET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%"
+DEFAULT_PASSWORD_LENGTH = 16
 
 # 用户信息生成（用于注册）
 

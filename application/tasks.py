@@ -142,6 +142,7 @@ def serialize_task(task: TaskModel) -> dict[str, Any]:
         },
         "success": int(task.success_count or 0),
         "error_count": int(task.error_count or 0),
+        "push_count": int(result.get("push_count", 0)),
         "errors": list(result.get("errors", [])),
         "cashier_urls": list(result.get("cashier_urls", [])),
         "data": result.get("data"),
@@ -417,6 +418,14 @@ class TaskLogger:
 
         _mutate_task(self.task_id, _update)
 
+    def record_push(self) -> None:
+        def _update(task: TaskModel) -> None:
+            result = task.get_result()
+            result["push_count"] = result.get("push_count", 0) + 1
+            task.set_result(result)
+
+        _mutate_task(self.task_id, _update)
+
     def add_cashier_url(self, url: str) -> None:
         def _update(task: TaskModel) -> None:
             result = task.get_result()
@@ -479,13 +488,42 @@ def _auto_upload_cpa(task_logger: TaskLogger, account) -> None:
         task_logger.log(f"  [CPA] 自动上传异常: {exc}", level="warning")
 
 
+def _auto_push_sub2api(task_logger: TaskLogger, account) -> None:
+    if getattr(account, "platform", "") != "chatgpt":
+        return
+    try:
+        from core.config_store import config_store
+
+        sub2api_url = config_store.get("sub2api_url", "")
+        sub2api_email = config_store.get("sub2api_email", "")
+        sub2api_password = config_store.get("sub2api_password", "")
+        if sub2api_url and sub2api_email and sub2api_password:
+            from platforms.chatgpt.sub2api_push import push_account
+
+            ok, msg = push_account(account)
+            task_logger.log(f"  [Sub2API] {'✓ ' + msg if ok else '✗ ' + msg}")
+            if ok:
+                task_logger.record_push()
+    except Exception as exc:
+        task_logger.log(f"  [Sub2API] 自动推送异常: {exc}", level="warning")
+
+
 def _build_platform_instance(platform_name: str, payload: dict[str, Any], logger: TaskLogger, resolved_proxy: str | None = None):
     from core.base_identity import normalize_identity_provider
     from core.base_mailbox import create_mailbox
 
-    executor_type = str(payload.get("executor_type", "protocol") or "protocol")
-    captcha_solver = str(payload.get("captcha_solver", "auto") or "auto")
-    extra = dict(payload.get("extra") or {})
+    # 全局配置作为默认值，任务级 extra 覆盖全局配置
+    from core.config_store import config_store
+    global_cfg = config_store.get_all()
+    task_extra = {
+        key: value
+        for key, value in dict(payload.get("extra") or {}).items()
+        if value is not None and value != ""
+    }
+    extra = {**global_cfg, **task_extra}
+
+    executor_type = str(payload.get("executor_type") or extra.get("default_executor") or "protocol")
+    captcha_solver = str(payload.get("captcha_solver") or extra.get("default_captcha_solver") or "auto")
     config = RegisterConfig(
         executor_type=executor_type,
         captcha_solver=captcha_solver,
@@ -571,7 +609,7 @@ def _execute_register_task(payload: dict[str, Any], logger: TaskLogger) -> None:
     from core.proxy_pool import proxy_pool
 
     count = max(int(payload.get("count", 1) or 1), 1)
-    concurrency = min(max(int(payload.get("concurrency", 1) or 1), 1), count, 5)
+    concurrency = min(max(int(payload.get("concurrency", 1) or 1), 1), count, 20)
     platform_name = str(payload.get("platform", ""))
     email = payload.get("email") or None
     password = payload.get("password") or None
@@ -589,10 +627,23 @@ def _execute_register_task(payload: dict[str, Any], logger: TaskLogger) -> None:
     success = 0
     errors: list[str] = []
 
+    def _rotate_session_id(proxy_url: str, index: int) -> str:
+        """为 sticky session 代理自动分配不同的 session ID，确保并发时每个任务用不同 IP。"""
+        import re
+        # 匹配 _streaming-N 或 _session-N 模式
+        m = re.search(r'(_streaming-)\d+', proxy_url)
+        if m:
+            return re.sub(r'(_streaming-)\d+', f'\\g<1>{index + 1}', proxy_url)
+        m = re.search(r'(_session-)\d+', proxy_url)
+        if m:
+            return re.sub(r'(_session-)\d+', f'\\g<1>{index + 1}', proxy_url)
+        return proxy_url
+
     def _do_one(index: int) -> bool | str:
         if logger.is_cancel_requested():
             return "__cancel_requested__"
-        resolved_proxy = proxy or proxy_pool.get_next()
+        base_proxy = proxy or proxy_pool.get_next()
+        resolved_proxy = _rotate_session_id(base_proxy, index) if base_proxy else None
         platform = _build_platform_instance(platform_name, payload, logger, resolved_proxy=resolved_proxy)
         try:
             logger.log(f"开始注册第 {index + 1}/{count} 个账号")
@@ -606,6 +657,7 @@ def _execute_register_task(payload: dict[str, Any], logger: TaskLogger) -> None:
             logger.log(f"✓ 注册成功: {account.email}")
             _save_task_log(platform_name, account.email, "success")
             _auto_upload_cpa(logger, account)
+            _auto_push_sub2api(logger, account)
             cashier_url = (account.extra or {}).get("cashier_url", "")
             if cashier_url:
                 logger.log(f"  [升级链接] {cashier_url}")
@@ -650,7 +702,9 @@ def _execute_register_task(payload: dict[str, Any], logger: TaskLogger) -> None:
         logger.finish(TASK_STATUS_FAILED, error=str(exc))
         return
 
-    summary = f"完成: 成功 {success} 个, 失败 {len(errors)} 个"
+    total = success + len(errors)
+    rate = f"{success * 100 // total}%" if total > 0 else "0%"
+    summary = f"完成: 成功 {success} 个, 失败 {len(errors)} 个, 成功率 {rate}"
     logger.log(summary, event_type="summary")
     if logger.is_cancel_requested():
         logger.finish(TASK_STATUS_CANCELLED, error="任务已取消")

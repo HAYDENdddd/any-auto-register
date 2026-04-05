@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from core.provider_drivers import CAPTCHA_POLICY
+from core.config_store import config_store
 from infrastructure.provider_definitions_repository import ProviderDefinitionsRepository
 from infrastructure.provider_settings_repository import ProviderSettingsRepository
 
@@ -49,9 +50,21 @@ class ProviderSettingsService:
 
     def _serialize(self, item) -> dict:
         definition = self.definitions.get_by_key(item.provider_type, item.provider_key)
-        auth = item.get_auth()
+        config = dict(item.get_config() or {})
+        auth = dict(item.get_auth() or {})
         auth_modes = definition.get_auth_modes() if definition else []
         fields = definition.get_fields() if definition else []
+        if definition:
+            legacy_all = config_store.get_all()
+            for field in fields:
+                key = str(field.get("key") or "")
+                if not key:
+                    continue
+                value = str(legacy_all.get(key, "") or "")
+                if not value:
+                    continue
+                target = auth if str(field.get("category") or "") == "auth" else config
+                target.setdefault(key, value)
         return {
             "id": int(item.id or 0),
             "provider_type": item.provider_type,
@@ -65,7 +78,7 @@ class ProviderSettingsService:
             "enabled": bool(item.enabled),
             "is_default": bool(item.is_default),
             "fields": fields,
-            "config": item.get_config(),
+            "config": config,
             "auth": auth,
             "auth_preview": {key: self._preview_secret(value) for key, value in auth.items()},
             "metadata": item.get_metadata(),
